@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card p-4">
+    <h2>Hackathon Platform</h2>
+    {% if session.get('user_id') %}
+        <p class="mb-0">Logged in as <strong>{{ session['full_name'] }}</strong> (User ID: {{ session['user_id'] }}).</p>
+        <p>Roles: <strong>{{ session['roles'] | join(', ') }}</strong></p>
+    {% else %}
+        <p>Register as a participant or log in to create a team and submit your project.</p>
+    {% endif %}
+</div>
+{% endblock %}
