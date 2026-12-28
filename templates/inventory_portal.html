@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}Inventory Portal - Hackathon Management Platform{% endblock %}
+
+{% block content %}
+<section class="home_section">
+  <div class="home_container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show d-flex align-items-center" role="alert">
+            {% if category == "warning" %}
+              <i class="fa-solid fa-triangle-exclamation me-2 flex-shrink-0" aria-hidden="true"></i>
+            {% endif %}
+            <span>{{ message }}</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Header -->
+    <div class="home_hero mb-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div class="home_hero_icon">
+            <i class="fa-solid fa-boxes-stacked"></i>
+          </div>
+          <div>
+            <span class="role_pill mb-1">Participant Inventory Portal</span>
+            <h1 class="mb-1">Borrow Hardware Items</h1>
+            <p class="text-muted small mb-0">
+              Select an event you are attending to view hardware managed by that event's organizer and submit borrow requests.
+            </p>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('events') }}" class="btn btn-prime px-3 add_item_btn">
+            <i class="fa-solid fa-calendar-days me-2"></i>Events List
+          </a>
+          <a href="{{ url_for('home') }}" class="btn btn-secondary px-3">
+            <i class="fa-solid fa-arrow-left me-2"></i>Home
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Metrics -->
+    <div class="summary_grid mb-4">
+      {% for label, value in summary.items() %}
+        <div class="summary_card">
+          <div class="summary_value">{{ value }}</div>
+          <div class="summary_label">{{ label }}</div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Events Attending Selector -->
+    <div class="data_panel mb-4">
+      <h2 class="data_panel_title">
+        <i class="fa-solid fa-calendar-check me-2"></i>Events You Are Attending
+      </h2>
+      {% if attending_events %}
+        <p class="text-muted small mb-3">
+          Click an event name to view the hardware items managed by that event's organizer:
+        </p>
+        <div class="row g-2">
+          {% for ev in attending_events %}
+            {% set is_selected = selected_event and selected_event.session_id == ev.session_id %}
+            <div class="col-md-6 col-lg-4">
+              <a
+                href="{{ url_for('inventory_portal', session_id=ev.session_id) }}"
+                class="event_select_card {% if is_selected %}active{% endif %}"
+              >
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                  <div>
+                    <div class="fw-semibold">{{ ev.title }}</div>
+                    <div class="small event_select_sub">
+                      <i class="fa-solid fa-user-tie me-1"></i>{{ ev.organizer_name }}
+                    </div>
+                  </div>
+                  <code class="item_id_code">#{{ ev.session_id }}</code>
+                </div>
+                <div class="small mt-1 event_select_sub">
+                  <i class="fa-regular fa-clock me-1"></i>
+                  {% if ev.start_at_str %}{{ ev.start_at_str }}{% else %}To be announced{% endif %}
+                </div>
+              </a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">
+          You aren't attending any events yet.
+          <a href="{{ url_for('events') }}" class="back_link">Browse Events &amp; click Attend</a>
+          to view and request hardware items from event organizers.
+        </p>
+      {% endif %}
+    </div>
+
+    <!-- Items Managed by Selected Event's Organizer -->
+    {% if selected_event %}
+      <div class="data_panel mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="data_panel_title mb-0">
+              <i class="fa-solid fa-microchip me-2"></i>{{ selected_event.title }} — Organizer Inventory
+            </h2>
+            <p class="text-muted small mb-0">
+              Managed by <strong>{{ selected_event.organizer_name }}</strong>
+              {% if selected_event.organizer_department %} ({{ selected_event.organizer_department }}){% endif %}
+            </p>
+          </div>
+          <span class="role_pill">Event #{{ selected_event.session_id }}</span>
+        </div>
+
+        {% if event_items %}
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Item ID</th>
+                  <th>Name</th>
+                  <th>Status</th>
+                  <th>Available Qty</th>
+                  <th class="text-end">Request Borrow</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in event_items %}
+                  {% set existing = borrows_by_item.get(item.item_id) %}
+                  <tr>
+                    <td><code class="item_id_code">#{{ item.item_id }}</code></td>
+                    <td class="fw-medium">{{ item.name }}</td>
+                    <td>
+                      {% if item.quantity_available == 0 %}
+                        <span class="badge text-bg-danger">Out of Stock</span>
+                      {% elif item.quantity_available <= 5 %}
+                        <span class="badge text-bg-warning">Low Stock</span>
+                      {% else %}
+                        <span class="badge text-bg-success">In Stock</span>
+                      {% endif %}
+                    </td>
+                    <td><strong>{{ item.quantity_available }}</strong></td>
+                    <td class="text-end">
+                      {% if existing and existing.status == 'PENDING' %}
+                        <span class="badge text-bg-warning">
+                          <i class="fa-solid fa-hourglass-half me-1"></i>Pending (Qty: {{ existing.quantity }})
+                        </span>
+                      {% elif existing and existing.status == 'APPROVED' %}
+                        <span class="badge text-bg-success">
+                          <i class="fa-solid fa-check me-1"></i>Borrowed (Qty: {{ existing.quantity }})
+                        </span>
+                      {% elif item.quantity_available == 0 %}
+                        <span class="small text-muted">Unavailable</span>
+                      {% else %}
+                        <form action="{{ url_for('inventory_request') }}" method="post" class="d-inline-flex gap-1 align-items-center justify-content-end">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                          <input type="hidden" name="session_id" value="{{ selected_event.session_id }}" />
+                          <input type="hidden" name="item_id" value="{{ item.item_id }}" />
+                          <input
+                            type="number"
+                            name="quantity"
+                            min="1"
+                            max="{{ item.quantity_available }}"
+                            value="1"
+                            class="form-control form-control-sm qty_input"
+                            aria-label="Quantity to borrow"
+                            required
+                          />
+                          <button type="submit" class="btn btn-sm btn-secondary">
+                            <i class="fa-solid fa-paper-plane me-1"></i>Request
+                          </button>
+                        </form>
+                        {% if existing and existing.status == 'REJECTED' %}
+                          <div class="small text-danger mt-1">Previously rejected — you can request again.</div>
+                        {% endif %}
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">
+            {{ selected_event.organizer_name }} hasn't added any hardware items yet.
+          </p>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <!-- Participant's Borrow Requests & Active Borrows -->
+    <div class="data_panel">
+      <h2 class="data_panel_title">
+        <i class="fa-solid fa-clock-rotate-left me-2"></i>My Borrow Requests &amp; Items
+      </h2>
+      {% if my_borrows %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Item ID</th>
+                <th>Item</th>
+                <th>Event</th>
+                <th>Organizer</th>
+                <th>Qty</th>
+                <th>Status</th>
+                <th>Requested At</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in my_borrows %}
+                <tr>
+                  <td><code class="item_id_code">#{{ b.item_id }}</code></td>
+                  <td class="fw-medium">{{ b.item_name }}</td>
+                  <td class="small">{{ b.event_title or '—' }}</td>
+                  <td class="small text-muted">{{ b.organizer_name }}</td>
+                  <td><strong>{{ b.quantity }}</strong></td>
+                  <td>
+                    {% if b.status == 'PENDING' %}
+                      <span class="badge text-bg-warning">Pending</span>
+                    {% elif b.status == 'APPROVED' %}
+                      <span class="badge text-bg-success">Approved / Borrowed</span>
+                    {% elif b.status == 'REJECTED' %}
+                      <span class="badge text-bg-danger">Rejected</span>
+                    {% else %}
+                      <span class="badge text-bg-secondary">Returned</span>
+                    {% endif %}
+                  </td>
+                  <td class="small text-muted">{{ b.requested_at }}</td>
+                  <td class="text-end">
+                    {% if b.status == 'PENDING' %}
+                      <form action="{{ url_for('inventory_request_cancel') }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <input type="hidden" name="item_id" value="{{ b.item_id }}" />
+                        {% if selected_event %}
+                          <input type="hidden" name="session_id" value="{{ selected_event.session_id }}" />
+                        {% endif %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                      </form>
+                    {% else %}
+                      <span class="small text-muted">—</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">You haven't requested any hardware items yet.</p>
+      {% endif %}
+    </div>
+
+    <p class="text-center text-muted small mt-4 mb-0">
+      <i class="fa-solid fa-database me-1"></i>{{ db_mode }}
+    </p>
+  </div>
+</section>
+{% endblock %}

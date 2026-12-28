@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Hackathon Management Platform - Login{% endblock %}
+
+{% block content %}
+{% set current_role = roles[selected_role] %}
+<section class="login">
+  <div class="login_box">
+    <div class="text-center mb-3">
+      <div class="login_portal_icon" id="roleIconWrap">
+        <i class="fa-solid {{ current_role.icon }}" id="roleIcon"></i>
+      </div>
+      <h1>Login</h1>
+      <p class="text-muted small mb-0" id="roleDescription">
+        {{ current_role.description }}
+      </p>
+    </div>
+    <!-- form means user input, method-- ki dhoroner kaaj, action-- kothay jaowa lagbe-->
+    <form 
+      class="login_form"
+      action="{{ url_for('login') }}"
+      method="post"
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <!-- Role Identifier Buttons -->
+      <fieldset class="mb-3">
+        <legend class="role_label">Select Role</legend>
+        <div class="role_buttons" role="group" aria-label="User role selector">
+          {% for slug, item in roles.items() %}
+
+
+            <!--Selecting Roles -->
+            <input
+              type="radio"
+              class="btn-check"
+              name="role"
+              id="role_{{ slug }}"
+              value="{{ slug }}"
+              autocomplete="off"
+              data-title="{{ item.title }}"
+              data-icon="{{ item.icon }}"
+              data-placeholder="{{ item.id_placeholder }}"
+              data-description="{{ item.description }}"
+              data-allow-signup="{{ 'true' if item.allow_signup else 'false' }}"
+              data-signup-url="{{ url_for('signup', role=slug) }}"
+              data-forgot-url="{{ url_for('forgot_password', role=slug) }}"
+              {% if slug == selected_role %}checked{% endif %}
+              required
+            />
+            <label class="role_btn" for="role_{{ slug }}">
+              <i class="fa-solid {{ item.icon }}"></i>
+              <span>{{ item.title }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <div class="form-group mb-2">
+        <div class="input-group">
+          <span class="input-group-text">
+            <i class="fa-solid fa-user"></i>
+          </span>
+
+          <!-- user id inputs -->
+
+
+          <input
+            type="text"
+            id="user_id"
+            name="user_id"
+            maxlength="150"
+            class="form-control"
+            placeholder="{{ current_role.id_placeholder }}"
+            autocomplete="username"
+            required
+          />
+        </div>
+      </div>
+
+      <div class="form-group mb-3">
+        <div class="input-group">
+          <span class="input-group-text">
+            <i class="fa-solid fa-key"></i>
+          </span>
+          
+          
+          <!-- Passwords -->
+          <input
+            type="password"
+            id="password"
+            name="password"
+            minlength="8"
+            maxlength="20"
+            class="form-control"
+            placeholder="Password (8-20 characters)"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+      </div>
+
+
+
+      <!-- Login request, form ke submit kortese -->
+      <button type="submit" class="btn btn-prime w-100 mb-2" id="submitBtn">
+        Login as {{ current_role.title }}
+        <!--submit e click korle, app.py te jabe -->
+      </button>
+
+      <div class="d-flex gap-2 justify-content-center">
+        <a
+          href="{{ url_for('signup', role=selected_role) }}"
+          class="btn btn-secondary btn-signup flex-fill {% if not current_role.allow_signup %}d-none{% endif %}"
+          id="signupLink"
+        >
+          New User
+        </a>
+        <a
+          href="{{ url_for('forgot_password', role=selected_role) }}"
+          class="btn btn-secondary btn-signup flex-fill"
+          id="forgotLink"
+        >
+          Forgot Password
+        </a>
+      </div>
+
+      <p class="text-center text-muted small mt-3 mb-0">
+        <i class="fa-solid fa-database me-1"></i>{{ db_mode }}
+      </p>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  const roleInputs = document.querySelectorAll('input[name="role"]');
+  const roleIcon = document.getElementById("roleIcon");
+  const roleDescription = document.getElementById("roleDescription");
+  const userIdInput = document.getElementById("user_id");
+  const submitBtn = document.getElementById("submitBtn");
+  const signupLink = document.getElementById("signupLink");
+  const forgotLink = document.getElementById("forgotLink");
+
+  function syncRoleUI(input) {
+    if (!input) return;
+    roleIcon.className = "fa-solid " + input.dataset.icon;
+    roleDescription.textContent = input.dataset.description;
+    userIdInput.placeholder = input.dataset.placeholder;
+    submitBtn.textContent = "Login as " + input.dataset.title;
+    signupLink.href = input.dataset.signupUrl;
+    forgotLink.href = input.dataset.forgotUrl;
+    signupLink.classList.toggle("d-none", input.dataset.allowSignup !== "true");
+  }
+
+  roleInputs.forEach((input) => {
+    input.addEventListener("change", () => syncRoleUI(input));
+  });
+
+  syncRoleUI(document.querySelector('input[name="role"]:checked'));
+</script>
+{% endblock %}

@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+{% block title %}Manage My Events - Hackathon Management Platform{% endblock %}
+
+{% block content %}
+<section class="home_section">
+  <div class="home_container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show d-flex align-items-center" role="alert">
+            {% if category == "warning" %}
+              <i class="fa-solid fa-triangle-exclamation me-2 flex-shrink-0" aria-hidden="true"></i>
+            {% endif %}
+            <span>{{ message }}</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Header -->
+    <div class="home_hero mb-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div class="home_hero_icon">
+            <i class="fa-solid fa-calendar-plus"></i>
+          </div>
+          <div>
+            <span class="role_pill mb-1">Event Management Portal</span>
+            <h1 class="mb-1">Manage My Events</h1>
+            <p class="text-muted small mb-0">
+              Create new events (date, venue, and sponsor are optional and show as <em>To be announced</em>) and edit or delete only events you created.
+            </p>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('events') }}" class="btn btn-prime px-3 add_item_btn">
+            <i class="fa-solid fa-calendar-days me-2"></i>All Events List
+          </a>
+          <a href="{{ url_for('home') }}" class="btn btn-secondary px-3">
+            <i class="fa-solid fa-arrow-left me-2"></i>Back to Home
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Metrics -->
+    <div class="summary_grid mb-4">
+      {% for label, value in summary.items() %}
+        <div class="summary_card">
+          <div class="summary_value">{{ value }}</div>
+          <div class="summary_label">{{ label }}</div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Create Event Form -->
+    <div class="data_panel mb-4">
+      <h2 class="data_panel_title">
+        <i class="fa-solid fa-plus-circle me-2"></i>Create New Event / Session
+      </h2>
+      <form action="{{ url_for('event_create') }}" method="post" class="row g-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="col-md-6">
+          <label for="event_title" class="form-label small text-muted mb-1">Event / Session Title *</label>
+          <input
+            type="text"
+            id="event_title"
+            name="title"
+            maxlength="150"
+            class="form-control"
+            placeholder="e.g. Opening Keynote, AI Workshop"
+            required
+          />
+        </div>
+        <div class="col-md-6">
+          <label for="event_start_at" class="form-label small text-muted mb-1">Date &amp; Time <span class="fst-italic">(optional — TBA if blank)</span></label>
+          <input
+            type="datetime-local"
+            id="event_start_at"
+            name="start_at"
+            class="form-control"
+          />
+        </div>
+        <div class="col-md-3">
+          <label for="event_venue_id" class="form-label small text-muted mb-1">Venue <span class="fst-italic">(optional)</span></label>
+          <select id="event_venue_id" name="venue_id" class="form-select">
+            <option value="">To be announced</option>
+            {% for v in venues %}
+              <option value="{{ v.venue_id }}">{{ v.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="new_venue_name" class="form-label small text-muted mb-1">Or Add New Venue</label>
+          <input
+            type="text"
+            id="new_venue_name"
+            name="new_venue_name"
+            maxlength="120"
+            class="form-control"
+            placeholder="New venue name (optional)"
+          />
+        </div>
+        <div class="col-md-3">
+          <label for="event_sponsor_id" class="form-label small text-muted mb-1">Sponsor <span class="fst-italic">(optional)</span></label>
+          <select id="event_sponsor_id" name="sponsor_id" class="form-select">
+            <option value="">To be announced</option>
+            {% for s in sponsors %}
+              <option value="{{ s.sponsor_id }}">{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="new_sponsor_name" class="form-label small text-muted mb-1">Or Add New Sponsor</label>
+          <input
+            type="text"
+            id="new_sponsor_name"
+            name="new_sponsor_name"
+            maxlength="120"
+            class="form-control"
+            placeholder="New sponsor name (optional)"
+          />
+        </div>
+        <div class="col-12 d-flex justify-content-end">
+          <button type="submit" class="btn btn-prime px-4 add_item_btn">
+            <i class="fa-solid fa-calendar-plus me-2"></i>Create Event
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- My Events (Editable) -->
+    <div class="data_panel">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="data_panel_title mb-0">
+          <i class="fa-solid fa-pen-to-square me-2"></i>My Events
+        </h2>
+        <form action="{{ url_for('events_manage') }}" method="get" class="d-flex gap-2">
+          <input
+            type="search"
+            name="q"
+            value="{{ search }}"
+            class="form-control form-control-sm"
+            placeholder="Search your events..."
+          />
+          <button type="submit" class="btn btn-sm btn-secondary">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </button>
+          {% if search %}
+            <a href="{{ url_for('events_manage') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+          {% endif %}
+        </form>
+      </div>
+
+      {% if events %}
+        <div class="event_list">
+          {% for ev in events %}
+            <div class="event_card">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <code class="item_id_code">#{{ ev.session_id }}</code>
+                    <h3 class="event_title mb-0">{{ ev.title }}</h3>
+                  </div>
+
+                  <div class="event_meta_grid mt-2">
+                    <div class="event_meta_item">
+                      <i class="fa-regular fa-clock me-2"></i>
+                      <span>
+                        <strong>Date &amp; Time:</strong>
+                        {% if ev.start_at_str %}
+                          {{ ev.start_at_str }}
+                        {% else %}
+                          <span class="tba_badge">To be announced</span>
+                        {% endif %}
+                      </span>
+                    </div>
+
+                    <div class="event_meta_item">
+                      <i class="fa-solid fa-location-dot me-2"></i>
+                      <span>
+                        <strong>Venue:</strong>
+                        {% if ev.venue_name %}
+                          {{ ev.venue_name }} <span class="text-muted">(ID #{{ ev.venue_id }})</span>
+                        {% else %}
+                          <span class="tba_badge">To be announced</span>
+                        {% endif %}
+                      </span>
+                    </div>
+
+                    <div class="event_meta_item">
+                      <i class="fa-solid fa-handshake me-2"></i>
+                      <span>
+                        <strong>Sponsor:</strong>
+                        {% if ev.sponsor_name %}
+                          {{ ev.sponsor_name }}
+                          {% if ev.sponsor_contribution and ev.sponsor_contribution > 0 %}
+                            <span class="text-muted">(Contribution: ${{ '%.2f'|format(ev.sponsor_contribution) }})</span>
+                          {% endif %}
+                        {% else %}
+                          <span class="tba_badge">To be announced</span>
+                        {% endif %}
+                      </span>
+                    </div>
+
+                    <div class="event_meta_item">
+                      <i class="fa-solid fa-users me-2"></i>
+                      <span>
+                        <strong>Attendees:</strong> {{ ev.attendee_count }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-secondary"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#editEvent{{ ev.session_id }}"
+                    aria-expanded="false"
+                  >
+                    <i class="fa-solid fa-pen me-1"></i>Edit
+                  </button>
+                  <form
+                    action="{{ url_for('event_delete', session_id=ev.session_id, q=search) }}"
+                    method="post"
+                    onsubmit="return confirm('Delete event #{{ ev.session_id }} ({{ ev.title }})?');"
+                  >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete event">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              <!-- Collapsible Edit Form -->
+              <div class="collapse mt-3 pt-3 border-top" id="editEvent{{ ev.session_id }}">
+                <form action="{{ url_for('event_edit', session_id=ev.session_id, q=search) }}" method="post" class="row g-2 align-items-end">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <div class="col-md-6">
+                    <label class="form-label small text-muted mb-1">Title *</label>
+                    <input
+                      type="text"
+                      name="title"
+                      value="{{ ev.title }}"
+                      maxlength="150"
+                      class="form-control form-control-sm"
+                      required
+                    />
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label small text-muted mb-1">Date &amp; Time (clear for TBA)</label>
+                    <input
+                      type="datetime-local"
+                      name="start_at"
+                      value="{{ ev.start_at_input }}"
+                      class="form-control form-control-sm"
+                    />
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Venue</label>
+                    <select name="venue_id" class="form-select form-select-sm">
+                      <option value="" {% if not ev.venue_id %}selected{% endif %}>To be announced</option>
+                      {% for v in venues %}
+                        <option value="{{ v.venue_id }}" {% if ev.venue_id == v.venue_id %}selected{% endif %}>
+                          {{ v.name }}
+                        </option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Or New Venue</label>
+                    <input
+                      type="text"
+                      name="new_venue_name"
+                      maxlength="120"
+                      class="form-control form-control-sm"
+                      placeholder="Optional new venue"
+                    />
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Sponsor</label>
+                    <select name="sponsor_id" class="form-select form-select-sm">
+                      <option value="" {% if not ev.sponsor_id %}selected{% endif %}>To be announced</option>
+                      {% for s in sponsors %}
+                        <option value="{{ s.sponsor_id }}" {% if ev.sponsor_id == s.sponsor_id %}selected{% endif %}>
+                          {{ s.name }}
+                        </option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Or New Sponsor</label>
+                    <input
+                      type="text"
+                      name="new_sponsor_name"
+                      maxlength="120"
+                      class="form-control form-control-sm"
+                      placeholder="Optional new sponsor"
+                    />
+                  </div>
+                  <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary"
+                      data-bs-toggle="collapse"
+                      data-bs-target="#editEvent{{ ev.session_id }}"
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" class="btn btn-sm btn-secondary">
+                      <i class="fa-solid fa-floppy-disk me-1"></i>Save Changes
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">
+          {% if search %}
+            No events you created matched "{{ search }}".
+          {% else %}
+            You haven't created any events yet. Use the form above to create your first event, or browse
+            <a href="{{ url_for('events') }}" class="back_link">All Events List</a>.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    <p class="text-center text-muted small mt-4 mb-0">
+      <i class="fa-solid fa-database me-1"></i>{{ db_mode }}
+    </p>
+  </div>
+</section>
+{% endblock %}

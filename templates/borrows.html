@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% block title %}Borrow Requests &amp; Check-In - Hackathon Management Platform{% endblock %}
+
+{% block content %}
+<section class="home_section">
+  <div class="home_container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show d-flex align-items-center" role="alert">
+            {% if category == "warning" %}
+              <i class="fa-solid fa-triangle-exclamation me-2 flex-shrink-0" aria-hidden="true"></i>
+            {% endif %}
+            <span>{{ message }}</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Header -->
+    <div class="home_hero mb-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div class="home_hero_icon">
+            <i class="fa-solid fa-right-left"></i>
+          </div>
+          <div>
+            <span class="role_pill mb-1">Organizer Tool</span>
+            <h1 class="mb-1">Borrow Requests &amp; Check-In</h1>
+            <p class="text-muted small mb-0">
+              Review participant borrow requests for your hardware items. Accepting deducts stock automatically; checking in restores it.
+            </p>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('inventory') }}" class="btn btn-prime px-3 add_item_btn">
+            <i class="fa-solid fa-boxes-stacked me-2"></i>My Hardware
+          </a>
+          <a href="{{ url_for('inventory_all') }}" class="btn btn-secondary px-3">
+            <i class="fa-solid fa-list me-2"></i>All Inventory
+          </a>
+          <a href="{{ url_for('home') }}" class="btn btn-secondary px-3">
+            <i class="fa-solid fa-arrow-left me-2"></i>Home
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Metrics -->
+    <div class="summary_grid mb-4">
+      {% for label, value in summary.items() %}
+        <div class="summary_card">
+          <div class="summary_value">{{ value }}</div>
+          <div class="summary_label">{{ label }}</div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Search -->
+    <form action="{{ url_for('inventory_borrows') }}" method="get" class="d-flex gap-2 mb-3 justify-content-end">
+      <input
+        type="search"
+        name="q"
+        value="{{ search }}"
+        class="form-control form-control-sm"
+        style="max-width: 280px;"
+        placeholder="Search item, event, or participant..."
+      />
+      <button type="submit" class="btn btn-sm btn-secondary">
+        <i class="fa-solid fa-magnifying-glass"></i>
+      </button>
+      {% if search %}
+        <a href="{{ url_for('inventory_borrows') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+      {% endif %}
+    </form>
+
+    <!-- Pending Borrow Requests -->
+    <div class="data_panel mb-4">
+      <h2 class="data_panel_title">
+        <i class="fa-solid fa-hourglass-half me-2"></i>Pending Borrow Requests (Your Hardware)
+      </h2>
+      {% if pending_requests %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Item ID</th>
+                <th>Hardware Item</th>
+                <th>Event</th>
+                <th>Requested / Available</th>
+                <th>Participant</th>
+                <th>Requested At</th>
+                <th class="text-end">Decision</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for req in pending_requests %}
+                <tr>
+                  <td><code class="item_id_code">#{{ req.item_id }}</code></td>
+                  <td class="fw-medium">{{ req.item_name }}</td>
+                  <td class="small">{{ req.event_title or '—' }}</td>
+                  <td>
+                    <strong>{{ req.quantity }}</strong>
+                    <span class="text-muted small">/ {{ req.quantity_available }} left</span>
+                    {% if req.quantity > req.quantity_available %}
+                      <span class="badge text-bg-danger ms-1">Insufficient</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <strong>{{ req.participant_name }}</strong>
+                    <span class="d-block small text-muted">#{{ req.participant_id }} · {{ req.institution }}</span>
+                  </td>
+                  <td class="small text-muted">{{ req.requested_at }}</td>
+                  <td class="text-end">
+                    <div class="d-inline-flex gap-1">
+                      <form action="{{ url_for('inventory_borrow_approve', q=search) }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <input type="hidden" name="participant_id" value="{{ req.participant_id }}" />
+                        <input type="hidden" name="item_id" value="{{ req.item_id }}" />
+                        <button
+                          type="submit"
+                          class="btn btn-sm btn-secondary"
+                          {% if req.quantity > req.quantity_available %}disabled title="Not enough stock available"{% endif %}
+                        >
+                          <i class="fa-solid fa-check me-1"></i>Accept
+                        </button>
+                      </form>
+                      <form action="{{ url_for('inventory_borrow_reject', q=search) }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <input type="hidden" name="participant_id" value="{{ req.participant_id }}" />
+                        <input type="hidden" name="item_id" value="{{ req.item_id }}" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                          <i class="fa-solid fa-xmark me-1"></i>Reject
+                        </button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">
+          {% if search %}
+            No pending requests matched "{{ search }}".
+          {% else %}
+            No pending borrow requests for your hardware items right now.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    <!-- Approved / Currently Borrowed Items -->
+    <div class="data_panel mb-4">
+      <h2 class="data_panel_title">
+        <i class="fa-solid fa-hand-holding me-2"></i>Currently Borrowed Items (Approved)
+      </h2>
+      {% if approved_borrows %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Item ID</th>
+                <th>Hardware Item</th>
+                <th>Event</th>
+                <th>Qty Borrowed</th>
+                <th>Borrowed By</th>
+                <th>Institution / Contact</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in approved_borrows %}
+                <tr>
+                  <td><code class="item_id_code">#{{ b.item_id }}</code></td>
+                  <td class="fw-medium">{{ b.item_name }}</td>
+                  <td class="small">{{ b.event_title or '—' }}</td>
+                  <td><strong>{{ b.quantity }}</strong></td>
+                  <td>
+                    <strong>{{ b.participant_name }}</strong>
+                    <span class="d-block small text-muted">#{{ b.participant_id }} · {{ b.participant_email }}</span>
+                  </td>
+                  <td class="small text-muted">
+                    {{ b.institution }}
+                    {% if b.phone_number %}
+                      <span class="d-block">{{ b.phone_number }}</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    <form
+                      action="{{ url_for('inventory_checkin', q=search) }}"
+                      method="post"
+                      onsubmit="return confirm('Check in {{ b.quantity }}x {{ b.item_name }} (#{{ b.item_id }}) from {{ b.participant_name }}?');"
+                    >
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                      <input type="hidden" name="participant_id" value="{{ b.participant_id }}" />
+                      <input type="hidden" name="item_id" value="{{ b.item_id }}" />
+                      <button type="submit" class="btn btn-sm btn-secondary">
+                        <i class="fa-solid fa-arrow-right-to-bracket me-1"></i>Check In
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">
+          {% if search %}
+            No active borrows matched "{{ search }}".
+          {% else %}
+            None of your hardware items are currently borrowed.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    <!-- History (Returned / Rejected) -->
+    {% if history_borrows %}
+      <div class="data_panel">
+        <h2 class="data_panel_title">
+          <i class="fa-solid fa-clock-rotate-left me-2"></i>Recent History
+        </h2>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Item ID</th>
+                <th>Hardware Item</th>
+                <th>Event</th>
+                <th>Qty</th>
+                <th>Participant</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for h in history_borrows %}
+                <tr>
+                  <td><code class="item_id_code">#{{ h.item_id }}</code></td>
+                  <td class="fw-medium">{{ h.item_name }}</td>
+                  <td class="small">{{ h.event_title or '—' }}</td>
+                  <td>{{ h.quantity }}</td>
+                  <td class="small">{{ h.participant_name }} (#{{ h.participant_id }})</td>
+                  <td>
+                    {% if h.status == 'RETURNED' %}
+                      <span class="badge text-bg-secondary">Returned</span>
+                    {% else %}
+                      <span class="badge text-bg-danger">Rejected</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+
+    <p class="text-center text-muted small mt-4 mb-0">
+      <i class="fa-solid fa-database me-1"></i>{{ db_mode }}
+    </p>
+  </div>
+</section>
+{% endblock %}

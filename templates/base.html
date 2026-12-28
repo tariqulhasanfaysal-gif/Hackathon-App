@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Hackathon Management Platform{% endblock %}</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}"
+    />
+    {% block extra_head %}{% endblock %}
+  </head>
+  <body>
+    <header>
+      <nav class="navbar_custom">
+        <div class="nav_logo">
+          <h1>
+            <a href="{{ url_for('home') if session.get('user_id') else url_for('login') }}">
+              Hackathon Management Platform
+            </a>
+          </h1>
+        </div>
+        {% if session.get('user_id') and session.get('role') in roles %}
+          {% set nav_role = roles[session.get('role')] %}
+          <div class="d-flex align-items-center gap-2">
+            {% if session.get('role') == 'participant' %}
+              <a href="{{ url_for('events') }}" class="btn btn-sm btn-outline-light">
+                <i class="fa-solid fa-calendar-days me-1"></i>Events
+              </a>
+              <a href="{{ url_for('inventory_portal') }}" class="btn btn-sm btn-outline-light">
+                <i class="fa-solid fa-boxes-stacked me-1"></i>Inventory
+              </a>
+            {% endif %}
+            {% if session.get('role') == 'organizer' %}
+              <a href="{{ url_for('events_manage') }}" class="btn btn-sm btn-outline-light">
+                <i class="fa-solid fa-calendar-plus me-1"></i>Manage Events
+              </a>
+              <a href="{{ url_for('events') }}" class="btn btn-sm btn-outline-light">
+                <i class="fa-solid fa-calendar-days me-1"></i>Events List
+              </a>
+              <a href="{{ url_for('inventory') }}" class="btn btn-sm btn-outline-light">
+                <i class="fa-solid fa-boxes-stacked me-1"></i>Hardware
+              </a>
+              <a href="{{ url_for('inventory_borrows') }}" class="btn btn-sm btn-outline-light">
+                <i class="fa-solid fa-right-left me-1"></i>Check-In
+              </a>
+              <a href="{{ url_for('inventory_all') }}" class="btn btn-sm btn-outline-light">
+                <i class="fa-solid fa-list me-1"></i>All Inventory
+              </a>
+            {% endif %}
+            <span class="role_badge_nav">
+              <i class="fa-solid {{ nav_role.icon }} me-1"></i>{{ nav_role.title }}
+            </span>
+            <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-light">
+              <i class="fa-solid fa-right-from-bracket me-1"></i>Logout
+            </a>
+          </div>
+        {% endif %}
+      </nav>
+    </header>
+
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_scripts %}{% endblock %}
+  </body>
+</html>

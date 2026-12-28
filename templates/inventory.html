@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Hardware Item Tracker - Hackathon Management Platform{% endblock %}
+
+{% block content %}
+<section class="home_section">
+  <div class="home_container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show d-flex align-items-center" role="alert">
+            {% if category == "warning" %}
+              <i class="fa-solid fa-triangle-exclamation me-2 flex-shrink-0" aria-hidden="true"></i>
+            {% endif %}
+            <span>{{ message }}</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Header -->
+    <div class="home_hero mb-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div class="home_hero_icon">
+            <i class="fa-solid fa-boxes-stacked"></i>
+          </div>
+          <div>
+            <span class="role_pill mb-1">Organizer Tool</span>
+            <h1 class="mb-1">Hardware Item Tracker</h1>
+            <p class="text-muted small mb-0">
+              Add new hardware items and manage the items you added by unique 6-digit Item ID.
+            </p>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('inventory_borrows') }}" class="btn btn-prime px-3 add_item_btn">
+            <i class="fa-solid fa-right-left me-2"></i>Check-Out / Check-In
+          </a>
+          <a href="{{ url_for('inventory_all') }}" class="btn btn-secondary px-3">
+            <i class="fa-solid fa-list me-2"></i>All Inventory List
+          </a>
+          <a href="{{ url_for('home') }}" class="btn btn-secondary px-3">
+            <i class="fa-solid fa-arrow-left me-2"></i>Home
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Metrics -->
+    <div class="summary_grid mb-4">
+      {% for label, value in summary.items() %}
+        <div class="summary_card">
+          <div class="summary_value">{{ value }}</div>
+          <div class="summary_label">{{ label }}</div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Add Hardware Item Form -->
+    <div class="data_panel mb-4">
+      <h2 class="data_panel_title">
+        <i class="fa-solid fa-plus-circle me-2"></i>Add Shared Hardware Item
+      </h2>
+      <form action="{{ url_for('inventory_add') }}" method="post" class="row g-2 align-items-end">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div class="col-md-3">
+          <label for="item_id" class="form-label small text-muted mb-1">Item ID (optional, 6 digits)</label>
+          <input
+            type="text"
+            id="item_id"
+            name="item_id"
+            maxlength="6"
+            pattern="[1-9][0-9]{5}"
+            inputmode="numeric"
+            class="form-control"
+            placeholder="Auto-generated if blank"
+            title="Leave blank for a random 6-digit ID, or enter 100000–999999"
+          />
+        </div>
+        <div class="col-md-5">
+          <label for="name" class="form-label small text-muted mb-1">Hardware Name</label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            maxlength="120"
+            class="form-control"
+            placeholder="e.g. Raspberry Pi 5, Arduino Kit"
+            required
+          />
+        </div>
+        <div class="col-md-2">
+          <label for="quantity_available" class="form-label small text-muted mb-1">Quantity Available</label>
+          <input
+            type="number"
+            id="quantity_available"
+            name="quantity_available"
+            min="0"
+            step="1"
+            class="form-control"
+            value="1"
+            required
+          />
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-prime w-100 add_item_btn">
+            <i class="fa-solid fa-plus me-1"></i>Add Item
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Hardware Inventory Table -->
+    <div class="data_panel">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="data_panel_title mb-0">
+          <i class="fa-solid fa-microchip me-2"></i>My Hardware Items
+        </h2>
+        <form action="{{ url_for('inventory') }}" method="get" class="d-flex gap-2">
+          <input
+            type="search"
+            name="q"
+            value="{{ search }}"
+            class="form-control form-control-sm"
+            placeholder="Search name or Item ID..."
+          />
+          <button type="submit" class="btn btn-sm btn-secondary">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </button>
+          {% if search %}
+            <a href="{{ url_for('inventory') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+          {% endif %}
+        </form>
+      </div>
+
+      {% if items %}
+        <div class="table-responsive">
+          <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Item ID</th>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Quantity Available</th>
+                <th>Managed By</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in items %}
+                <tr>
+                  <td><code class="item_id_code">#{{ item.item_id }}</code></td>
+                  <td>
+                    <form action="{{ url_for('inventory_update', item_id=item.item_id, q=search) }}" method="post" class="d-flex gap-1 align-items-center">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                      <input
+                        type="text"
+                        name="name"
+                        value="{{ item.name }}"
+                        maxlength="120"
+                        class="form-control form-control-sm item_name_input"
+                        required
+                      />
+                      <input
+                        type="number"
+                        name="quantity_available"
+                        value="{{ item.quantity_available }}"
+                        min="0"
+                        step="1"
+                        class="form-control form-control-sm qty_input"
+                        required
+                      />
+                      <button type="submit" class="btn btn-sm btn-secondary" title="Save name and quantity">
+                        Save
+                      </button>
+                    </form>
+                  </td>
+                  <td>
+                    {% if item.quantity_available == 0 %}
+                      <span class="badge text-bg-danger">Out of Stock</span>
+                    {% elif item.quantity_available <= 5 %}
+                      <span class="badge text-bg-warning">Low Stock</span>
+                    {% else %}
+                      <span class="badge text-bg-success">In Stock</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <strong>{{ item.quantity_available }}</strong>
+                  </td>
+                  <td class="small text-muted">
+                    {{ item.organizer_name }} <span class="badge text-bg-light border">You</span>
+                    {% if item.borrowed_count %}
+                      <span class="d-block">({{ item.borrowed_count }} borrowed)</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    <form action="{{ url_for('inventory_delete', item_id=item.item_id, q=search) }}" method="post" onsubmit="return confirm('Remove item #{{ item.item_id }} ({{ item.name }})?');">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                      <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete item">
+                        <i class="fa-solid fa-trash"></i>
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">
+          {% if search %}
+            No hardware items you added matched "{{ search }}".
+          {% else %}
+            You haven't added any hardware items yet. Use the form above to add your first item, or view
+            <a href="{{ url_for('inventory_all') }}" class="back_link">All Inventory List</a>.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    <p class="text-center text-muted small mt-4 mb-0">
+      <i class="fa-solid fa-database me-1"></i>{{ db_mode }}
+    </p>
+  </div>
+</section>
+{% endblock %}

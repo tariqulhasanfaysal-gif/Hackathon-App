@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Events List - Hackathon Management Platform{% endblock %}
+
+{% block content %}
+<section class="home_section">
+  <div class="home_container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show d-flex align-items-center" role="alert">
+            {% if category == "warning" %}
+              <i class="fa-solid fa-triangle-exclamation me-2 flex-shrink-0" aria-hidden="true"></i>
+            {% endif %}
+            <span>{{ message }}</span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Header -->
+    <div class="home_hero mb-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div class="home_hero_icon">
+            <i class="fa-solid fa-calendar-days"></i>
+          </div>
+          <div>
+            <span class="role_pill mb-1">
+              {% if is_organizer %}Event List Portal (Read-only){% else %}Browse &amp; Attend{% endif %}
+            </span>
+            <h1 class="mb-1">All Events &amp; Sessions</h1>
+            <p class="text-muted small mb-0">
+              {% if is_organizer %}
+                Browse every event across all organizers. To create, edit, or delete your own events, open Manage Events.
+              {% else %}
+                Browse all hackathon events and sessions, inspect venue and sponsor details, and register to attend.
+              {% endif %}
+            </p>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          {% if is_organizer %}
+            <a href="{{ url_for('events_manage') }}" class="btn btn-prime px-3 add_item_btn">
+              <i class="fa-solid fa-calendar-plus me-2"></i>Manage My Events
+            </a>
+          {% endif %}
+          <a href="{{ url_for('home') }}" class="btn btn-secondary px-3">
+            <i class="fa-solid fa-arrow-left me-2"></i>Back to Home
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary Metrics -->
+    <div class="summary_grid mb-4">
+      {% for label, value in summary.items() %}
+        <div class="summary_card">
+          <div class="summary_value">{{ value }}</div>
+          <div class="summary_label">{{ label }}</div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Browse All Events -->
+    <div class="data_panel">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="data_panel_title mb-0">
+          <i class="fa-solid fa-list me-2"></i>Event List
+        </h2>
+        <form action="{{ url_for('events') }}" method="get" class="d-flex gap-2">
+          <input
+            type="search"
+            name="q"
+            value="{{ search }}"
+            class="form-control form-control-sm"
+            placeholder="Search title, venue, sponsor..."
+          />
+          <button type="submit" class="btn btn-sm btn-secondary">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </button>
+          {% if search %}
+            <a href="{{ url_for('events') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+          {% endif %}
+        </form>
+      </div>
+
+      {% if events %}
+        <div class="event_list">
+          {% for ev in events %}
+            {% set is_owner = is_organizer and ev.organizer_id == current_user_id %}
+            <div class="event_card">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                <div>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <code class="item_id_code">#{{ ev.session_id }}</code>
+                    <h3 class="event_title mb-0">{{ ev.title }}</h3>
+                    {% if is_owner %}
+                      <span class="badge text-bg-light border">Your Event</span>
+                    {% endif %}
+                    {% if is_participant and ev.is_attending %}
+                      <span class="badge text-bg-success"><i class="fa-solid fa-check me-1"></i>Attending</span>
+                    {% endif %}
+                  </div>
+
+                  <div class="event_meta_grid mt-2">
+                    <div class="event_meta_item">
+                      <i class="fa-regular fa-clock me-2"></i>
+                      <span>
+                        <strong>Date &amp; Time:</strong>
+                        {% if ev.start_at_str %}
+                          {{ ev.start_at_str }}
+                        {% else %}
+                          <span class="tba_badge">To be announced</span>
+                        {% endif %}
+                      </span>
+                    </div>
+
+                    <div class="event_meta_item">
+                      <i class="fa-solid fa-location-dot me-2"></i>
+                      <span>
+                        <strong>Venue:</strong>
+                        {% if ev.venue_name %}
+                          {{ ev.venue_name }} <span class="text-muted">(ID #{{ ev.venue_id }})</span>
+                        {% else %}
+                          <span class="tba_badge">To be announced</span>
+                        {% endif %}
+                      </span>
+                    </div>
+
+                    <div class="event_meta_item">
+                      <i class="fa-solid fa-handshake me-2"></i>
+                      <span>
+                        <strong>Sponsor:</strong>
+                        {% if ev.sponsor_name %}
+                          {{ ev.sponsor_name }}
+                          {% if ev.sponsor_contribution and ev.sponsor_contribution > 0 %}
+                            <span class="text-muted">(Contribution: ${{ '%.2f'|format(ev.sponsor_contribution) }})</span>
+                          {% endif %}
+                        {% else %}
+                          <span class="tba_badge">To be announced</span>
+                        {% endif %}
+                      </span>
+                    </div>
+
+                    <div class="event_meta_item">
+                      <i class="fa-solid fa-user-tie me-2"></i>
+                      <span>
+                        <strong>Organizer:</strong>
+                        {{ ev.organizer_name }}
+                        {% if ev.organizer_department %}
+                          <span class="text-muted">({{ ev.organizer_department }})</span>
+                        {% endif %}
+                      </span>
+                    </div>
+
+                    <div class="event_meta_item">
+                      <i class="fa-solid fa-users me-2"></i>
+                      <span>
+                        <strong>Attendees:</strong> {{ ev.attendee_count }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {% if is_participant %}
+                  <div class="d-flex flex-wrap gap-2 align-items-center">
+                    {% if ev.is_attending %}
+                      <form action="{{ url_for('event_leave', session_id=ev.session_id, q=search) }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                          <i class="fa-solid fa-xmark me-1"></i>Leave
+                        </button>
+                      </form>
+                    {% else %}
+                      <form action="{{ url_for('event_attend', session_id=ev.session_id, q=search) }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                        <button type="submit" class="btn btn-sm btn-secondary">
+                          <i class="fa-solid fa-check me-1"></i>Attend
+                        </button>
+                      </form>
+                    {% endif %}
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">
+          {% if search %}
+            No events matched "{{ search }}".
+          {% else %}
+            No events have been created yet.
+          {% endif %}
+        </p>
+      {% endif %}
+    </div>
+
+    <p class="text-center text-muted small mt-4 mb-0">
+      <i class="fa-solid fa-database me-1"></i>{{ db_mode }}
+    </p>
+  </div>
+</section>
+{% endblock %}
